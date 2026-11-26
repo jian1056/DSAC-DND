@@ -13,9 +13,11 @@ SAVE = WORK / "dnd_save.txt"
 # 第 2 层楼梯间 → 前厅 → 首领室。
 ROUTE = (
     "1 1 1 1 1 1 1 1 1 1 2 1 2 2 2 1 3"
-    " 2 2 1 1 1 1 1 1 1 1 1 1 1 1 1 2 1"
-    " 2 1 2 1 2 1 2 1 2 2 1 1 1 1 1 1 1"
-    " 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2 1 2"
+    " 2 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
+    " 1 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2"
+    " 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
+    " 1 1 1 1 1 1 1 1 1 2 1 2 1 2 1 2 1"
+    " 2"
 ).split()
 
 
@@ -48,7 +50,7 @@ class GameTests(unittest.TestCase):
             )
         }
 
-    def test_title_screen_and_shared_victory(self):
+    def test_shared_victory_and_weakness_combat(self):
         output = self.run_game(["1"] + ROUTE)
         self.assertIn("[结果] 通关", output)
         self.assertEqual(output.count("[地点] 第 1 层 · 守卫室"), 2)
@@ -63,9 +65,12 @@ class GameTests(unittest.TestCase):
             "战士(速度 6) 哥布林守卫(速度 4)",
             output,
         )
-        self.assertRegex(output, r"法师对哥布林守卫造成了0点伤害（斩击|打击）")
+        # 法师平砍 1 点被防御吃光，所以伤害是 0；1 More 要求伤害大于 0。
+        self.assertRegex(
+            output, r"法师对哥布林守卫造成了0点伤害（(斩击|打击)·弱点）"
+        )
+        self.assertIn("获得追加行动！", output)
 
-        # 战利品一律进入小队仓库，不再有个人分配。
         items = self.summary_items(output)
         self.assertEqual(output.count("[结算]"), 10)
         self.assertEqual(list(items.values()), [40, 27, 23, 18, 16, 14, 12, 9, 8, 4])
@@ -113,7 +118,11 @@ class GameTests(unittest.TestCase):
         self.assertIn("暂时没有可用的技能。", output)
         self.assertIn("请输入有效编号。", output)
         self.assertIn("输入过长，请重新输入编号。", output)
-        self.assertIn("游侠对洞穴蝠造成了7点伤害（斩击），洞穴蝠当前剩余血量：0。", output)
+        self.assertIn(
+            "游侠对洞穴蝠造成了10点伤害（斩击·弱点），洞穴蝠当前剩余血量：8。",
+            output,
+        )
+        self.assertIn("游侠获得追加行动！", output)
         self.assertIn("[结果] 已退出探险", output)
 
     def test_eof_during_battle_exits(self):

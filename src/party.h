@@ -16,8 +16,17 @@ typedef enum {
     JOB_MONSTER
 } CharacterJob;
 
+/* 对某一种伤害类型的抗性。死亡类型不受它影响。 */
+typedef enum {
+    RESIST_NORMAL,
+    RESIST_WEAK,
+    RESIST_STRONG,
+    RESIST_NULL,
+    RESIST_ABSORB
+} Resist;
+
 /*
- * 角色数值。除 name/job/damage_type/skills 外，所有数值都必须落在 0-99，
+ * 角色数值。除 name/job/damage_type/skills/resist 外，所有数值都必须落在 0-99，
  * 由 character_stats_valid() 在初始化时校验。
  */
 typedef struct {
@@ -30,9 +39,10 @@ typedef struct {
     int magic_resist;  /* 魔抗：法术伤害的除数，99 为免疫并反弹 */
     int strength;      /* 力量：普通攻击伤害 */
     int speed;         /* 速度：决定行动顺序 */
-    int magic;         /* 魔力：法术伤害 */
-    int luck;          /* 幸运：同速时的先攻判定 */
+    int magic;         /* 魔力：法术与元素伤害 */
+    int luck;          /* 幸运：暴击率与同速判定 */
     int reputation;    /* 声望：暂未参与计算 */
+    unsigned char resist[DAMAGE_TYPE_COUNT];
     const Skill *skills;
     size_t skill_count;
 } Character;

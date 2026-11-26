@@ -37,6 +37,11 @@ bool character_stats_valid(const Character *character)
     if (character->skill_count > 0 && character->skills == NULL) {
         return false;
     }
+    for (size_t index = 0; index < DAMAGE_TYPE_COUNT; ++index) {
+        if (character->resist[index] > RESIST_ABSORB) {
+            return false;
+        }
+    }
     return stat_in_range(character->hp) &&
            stat_in_range(character->sp) &&
            stat_in_range(character->defense) &&
@@ -70,6 +75,16 @@ const char *damage_type_text(DamageType type)
         return "法术";
     case DAMAGE_DEATH:
         return "死亡";
+    case DAMAGE_FIRE:
+        return "火焰";
+    case DAMAGE_ICE:
+        return "冰霜";
+    case DAMAGE_THUNDER:
+        return "雷击";
+    case DAMAGE_WIND:
+        return "疾风";
+    case DAMAGE_TYPE_COUNT:
+        break;
     }
     return "未知";
 }

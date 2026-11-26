@@ -20,6 +20,7 @@ typedef struct {
     size_t turn_order[MAX_COMBATANTS];
     size_t turn_count;
     size_t turn_index;
+    size_t extra_actor; /* 获得 1 More 的行动者，SIZE_MAX 表示没有 */
     unsigned normal_attacks[MAX_COMBATANTS]; /* 本场战斗中每个行动者的普攻次数 */
     uint32_t *random_state;
 } Combat;
@@ -35,6 +36,10 @@ typedef struct {
     int damage;    /* 目标实际失去的生命 */
     int recoil;    /* 出手者被防御反噬失去的生命 */
     int reflected; /* 魔抗 99 时反弹给出手者的法术伤害 */
+    int healed;    /* 吸收类耐性给目标回复的生命 */
+    bool weak;     /* 命中弱点 */
+    bool critical; /* 暴击 */
+    bool extra;    /* 因此获得 1 More */
 } AttackResult;
 
 void combat_start(Combat *combat, Party *party, const Encounter *encounter,

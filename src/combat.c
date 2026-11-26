@@ -298,6 +298,7 @@ void combat_start(Combat *combat, Party *party, const Encounter *encounter,
     *combat = (Combat){
         .party = party,
         .monster_count = encounter->count,
+        .extra_actor = SIZE_MAX,
         .random_state = random_state
     };
     for (size_t index = 0; index < encounter->count; ++index) {
@@ -341,6 +342,12 @@ static void advance_turn(Combat *combat)
     }
 }
 
+static bool is_magic_type(DamageType type)
+{
+    return type == DAMAGE_SPELL || type == DAMAGE_FIRE || type == DAMAGE_ICE ||
+           type == DAMAGE_THUNDER || type == DAMAGE_WIND;
+}
+
 AttackResult combat_attack(Combat *combat, size_t target_id)
 {
     size_t actor_id = combat->turn_order[combat->turn_index];
@@ -348,25 +355,70 @@ AttackResult combat_attack(Combat *combat, size_t target_id)
     Character *target = combat_actor(combat, target_id);
     AttackResult result = {.type = actor->damage_type};
     int power = actor->strength;
+    bool is_extra = combat->extra_actor == actor_id;
+    if (is_extra) {
+        combat->extra_actor = SIZE_MAX;
+    }
 
     if (actor->job == JOB_MAGE) {
         result.type = roll_mage_attack(combat, actor_id, &power);
     }
 
+    int raw = 0;
     if (result.type == DAMAGE_DEATH) {
-        result.damage = power;
-    } else if (result.type == DAMAGE_SPELL) {
-        result.damage = spell_damage(power, target->magic_resist);
+        raw = power;
+    } else if (is_magic_type(result.type)) {
+        raw = spell_damage(power, target->magic_resist);
         if (target->magic_resist >= 99) {
             result.reflected = reflected_damage(power, actor->magic_resist);
         }
     } else {
-        result.damage = physical_damage(power, target->defense, &result.recoil);
+        raw = physical_damage(power, target->defense, &result.recoil);
     }
 
-    apply_damage(target, result.damage);
+    int damage = raw;
+    if (result.type != DAMAGE_DEATH) {
+        switch (target->resist[result.type]) {
+        case RESIST_WEAK:
+            result.weak = true;
+            damage = raw * 3 / 2;
+            break;
+        case RESIST_STRONG:
+            damage = raw / 2;
+            break;
+        case RESIST_NULL:
+            damage = 0;
+            break;
+        case RESIST_ABSORB:
+            result.healed = raw;
+            damage = 0;
+            break;
+        default:
+            break;
+        }
+    }
+
+    if (result.type != DAMAGE_DEATH && damage > 0) {
+        result.critical = percent_roll(combat->random_state) <= actor->luck;
+        if (result.critical) {
+            damage = damage * 3 / 2;
+        }
+    }
+
+    result.damage = damage;
+    apply_damage(target, damage);
+    if (result.healed > 0) {
+        target->hp += result.healed;
+    }
     apply_damage(actor, result.recoil);
     apply_damage(actor, result.reflected);
-    advance_turn(combat);
+
+    if (!is_extra && damage > 0 && (result.weak || result.critical)) {
+        combat->extra_actor = actor_id;
+        result.extra = true;
+    }
+    if (!result.extra || actor->hp == 0) {
+        advance_turn(combat);
+    }
     return result;
 }

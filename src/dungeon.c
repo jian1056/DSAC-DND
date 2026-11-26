@@ -7,43 +7,75 @@
 static const Character guard_monsters[] = {
     {
         .name = "哥布林守卫", .job = JOB_MONSTER, .damage_type = DAMAGE_BLUNT,
-        .hp = 14, .sp = 0, .defense = 2, .magic_resist = 1,
+        .hp = 26, .sp = 0, .defense = 2, .magic_resist = 1,
         .strength = 4, .speed = 4, .magic = 0, .luck = 10,
-        .reputation = 0, .skills = NULL, .skill_count = 0
+        .reputation = 0, .skills = NULL, .skill_count = 0,
+        .resist = {[DAMAGE_BLUNT] = RESIST_WEAK, [DAMAGE_WIND] = RESIST_STRONG}
     },
     {
         .name = "洞穴蝠", .job = JOB_MONSTER, .damage_type = DAMAGE_SLASH,
-        .hp = 7, .sp = 0, .defense = 1, .magic_resist = 0,
+        .hp = 18, .sp = 0, .defense = 1, .magic_resist = 0,
         .strength = 3, .speed = 9, .magic = 0, .luck = 25,
-        .reputation = 0, .skills = NULL, .skill_count = 0
+        .reputation = 0, .skills = NULL, .skill_count = 0,
+        .resist = {
+            [DAMAGE_SLASH] = RESIST_WEAK,
+            [DAMAGE_SPELL] = RESIST_STRONG,
+            [DAMAGE_THUNDER] = RESIST_NULL
+        }
     }
 };
 static const Character hall_monsters[] = {
     {
         .name = "骷髅哨兵", .job = JOB_MONSTER, .damage_type = DAMAGE_SLASH,
-        .hp = 18, .sp = 0, .defense = 3, .magic_resist = 2,
+        .hp = 32, .sp = 0, .defense = 3, .magic_resist = 2,
         .strength = 5, .speed = 3, .magic = 0, .luck = 5,
-        .reputation = 0, .skills = NULL, .skill_count = 0
+        .reputation = 0, .skills = NULL, .skill_count = 0,
+        .resist = {
+            [DAMAGE_SLASH] = RESIST_STRONG,
+            [DAMAGE_BLUNT] = RESIST_WEAK,
+            [DAMAGE_FIRE] = RESIST_WEAK,
+            [DAMAGE_ICE] = RESIST_NULL
+        }
     },
     {
+        /* 石像鬼原本三系物理全耐，元素技能还没实装，暂留打击弱点。 */
         .name = "石像鬼", .job = JOB_MONSTER, .damage_type = DAMAGE_BLUNT,
-        .hp = 11, .sp = 0, .defense = 5, .magic_resist = 3,
+        .hp = 28, .sp = 0, .defense = 4, .magic_resist = 3,
         .strength = 4, .speed = 5, .magic = 0, .luck = 10,
-        .reputation = 0, .skills = NULL, .skill_count = 0
+        .reputation = 0, .skills = NULL, .skill_count = 0,
+        .resist = {
+            [DAMAGE_SLASH] = RESIST_STRONG,
+            [DAMAGE_BLUNT] = RESIST_WEAK,
+            [DAMAGE_THUNDER] = RESIST_WEAK,
+            [DAMAGE_WIND] = RESIST_NULL
+        }
     }
 };
 static const Character boss_monsters[] = {
     {
+        /* 首领同理：冰霜弱点要等法师技能，现阶段先弱打击。 */
         .name = "地牢领主", .job = JOB_MONSTER, .damage_type = DAMAGE_BLUNT,
-        .hp = 38, .sp = 0, .defense = 4, .magic_resist = 5,
-        .strength = 9, .speed = 7, .magic = 0, .luck = 20,
-        .reputation = 0, .skills = NULL, .skill_count = 0
+        .hp = 60, .sp = 0, .defense = 4, .magic_resist = 5,
+        .strength = 7, .speed = 7, .magic = 0, .luck = 20,
+        .reputation = 0, .skills = NULL, .skill_count = 0,
+        .resist = {
+            [DAMAGE_SLASH] = RESIST_STRONG,
+            [DAMAGE_BLUNT] = RESIST_WEAK,
+            [DAMAGE_SPELL] = RESIST_STRONG,
+            [DAMAGE_FIRE] = RESIST_NULL,
+            [DAMAGE_ICE] = RESIST_WEAK
+        }
     },
     {
         .name = "影侍", .job = JOB_MONSTER, .damage_type = DAMAGE_SLASH,
-        .hp = 11, .sp = 0, .defense = 3, .magic_resist = 4,
+        .hp = 32, .sp = 0, .defense = 3, .magic_resist = 4,
         .strength = 6, .speed = 11, .magic = 0, .luck = 35,
-        .reputation = 0, .skills = NULL, .skill_count = 0
+        .reputation = 0, .skills = NULL, .skill_count = 0,
+        .resist = {
+            [DAMAGE_SPELL] = RESIST_STRONG,
+            [DAMAGE_FIRE] = RESIST_WEAK,
+            [DAMAGE_ICE] = RESIST_STRONG
+        }
     }
 };
 

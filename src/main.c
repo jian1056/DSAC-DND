@@ -280,9 +280,23 @@ static CombatResult run_battle(Party *party, const DungeonArea *area, uint32_t *
         }
         Character *target = combat_actor(&combat, target_id);
         AttackResult attack = combat_attack(&combat, target_id);
-        printf("\n\n%s对%s造成了%d点伤害（%s），%s当前剩余血量：%d。\n",
-               actor->name, target->name, attack.damage,
-               damage_type_text(attack.type), target->name, target->hp);
+        const char *tag = "";
+        if (attack.weak && attack.critical) {
+            tag = "·弱点·暴击";
+        } else if (attack.weak) {
+            tag = "·弱点";
+        } else if (attack.critical) {
+            tag = "·暴击";
+        }
+        if (attack.healed > 0) {
+            printf("\n\n%s吸收了%d点伤害（%s），%s当前剩余血量：%d。\n",
+                   target->name, attack.healed, damage_type_text(attack.type),
+                   target->name, target->hp);
+        } else {
+            printf("\n\n%s对%s造成了%d点伤害（%s%s），%s当前剩余血量：%d。\n",
+                   actor->name, target->name, attack.damage,
+                   damage_type_text(attack.type), tag, target->name, target->hp);
+        }
         if (attack.recoil > 0) {
             printf("%s被%s的防御反噬，受到%d点伤害，%s当前剩余血量：%d。\n",
                    actor->name, target->name, attack.recoil, actor->name, actor->hp);
@@ -290,6 +304,9 @@ static CombatResult run_battle(Party *party, const DungeonArea *area, uint32_t *
         if (attack.reflected > 0) {
             printf("%s被%s的魔抗反弹，受到%d点法术伤害，%s当前剩余血量：%d。\n",
                    actor->name, target->name, attack.reflected, actor->name, actor->hp);
+        }
+        if (attack.extra) {
+            printf("%s获得追加行动！\n", actor->name);
         }
         putchar('\n');
     }

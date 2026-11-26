@@ -3,12 +3,17 @@
 
 #include <stddef.h>
 
-/* 攻击/技能的伤害属性。死亡类型无视防御与魔抗。 */
+/* 攻击/技能的伤害属性。死亡类型无视防御、魔抗与一切耐性。 */
 typedef enum {
     DAMAGE_SLASH,
     DAMAGE_BLUNT,
     DAMAGE_SPELL,
-    DAMAGE_DEATH
+    DAMAGE_DEATH,
+    DAMAGE_FIRE,
+    DAMAGE_ICE,
+    DAMAGE_THUNDER,
+    DAMAGE_WIND,
+    DAMAGE_TYPE_COUNT
 } DamageType;
 
 typedef enum {
