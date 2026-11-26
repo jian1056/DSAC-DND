@@ -6,7 +6,7 @@
 
 #include "dungeon.h"
 
-enum { BESTIARY_CAPACITY = 32 };
+enum { BESTIARY_CAPACITY = 32, SAVE_SLOTS = 8 };
 
 /* 图鉴按首次遇到顺序记录怪物。 */
 typedef struct {
@@ -26,13 +26,16 @@ typedef struct {
     size_t room_id;
     int floor_number;
     int max_floor;
+    int slot; /* 1..SAVE_SLOTS，当前使用的存档栏位 */
     LootLedger ledger;
     Bestiary bestiary;
 } GameState;
 
-bool save_exists(void);
+bool save_exists(int slot);
+bool save_any_exists(void);
 bool save_write(const GameState *game);
-bool save_read(GameState *game);
-void save_clear(void);
+bool save_read(int slot, GameState *game);
+void save_clear(int slot);
+int save_latest_slot(void);
 
 #endif

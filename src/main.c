@@ -404,18 +404,19 @@ static CombatResult run_battle(Party *party, const DungeonArea *area, uint32_t *
     return result;
 }
 
-/* 设置菜单：属性、图鉴、退出探险都收在这里。返回 true 表示要退出本次探险。 */
+/* 设置菜单：属性、图鉴、手动保存、退出探险都在这里。返回 true 表示退出探险。 */
 static bool run_settings(GameState *game)
 {
     for (;;) {
         puts("\n[设置]");
         print_option("  1. 人物属性\n");
         print_option("  2. 怪物图鉴\n");
-        print_option("  3. 退出探险\n");
+        print_option("  3. 保存\n");
+        print_option("  4. 退出探险\n");
         print_option("  0. 返回\n");
         putchar('\n');
-        int choice = read_choice("设置 > ", 0, 3, -1);
-        if (choice < 0 || choice == 3) {
+        int choice = read_choice("设置 > ", 0, 4, -1);
+        if (choice < 0 || choice == 4) {
             return true;
         }
         if (choice == 0) {
@@ -423,8 +424,14 @@ static bool run_settings(GameState *game)
         }
         if (choice == 1) {
             show_party_stats(&game->party);
-        } else {
+        } else if (choice == 2) {
             show_bestiary(&game->bestiary);
+        } else {
+            if (save_write(game)) {
+                printf("已保存到存档栏位 %d。\n", game->slot);
+            } else {
+                puts("保存失败。");
+            }
         }
     }
 }
@@ -451,7 +458,7 @@ static GameResult explore(GameState *game, uint32_t *random_state)
                     return GAME_QUIT;
                 }
                 if (result == COMBAT_DEFEAT) {
-                    save_clear();
+                    save_clear(game->slot);
                     return GAME_DEFEAT;
                 }
                 state->cleared = true;
@@ -460,7 +467,7 @@ static GameResult explore(GameState *game, uint32_t *random_state)
                     return GAME_ERROR;
                 }
                 if (room->id == ROOM_BOSS) {
-                    save_clear();
+                    save_clear(game->slot);
                     return GAME_VICTORY;
                 }
             }
@@ -519,7 +526,7 @@ static void show_summary(LootLedger *ledger, GameResult result)
     printf("[总价值] %d\n", ledger->total);
 }
 
-static void new_game(GameState *game)
+static void new_game(GameState *game, int slot)
 {
     memset(game, 0, sizeof(*game));
     party_init(&game->party);
@@ -527,7 +534,73 @@ static void new_game(GameState *game)
     game->room_id = ROOM_ENTRY;
     game->floor_number = 1;
     game->max_floor = 1;
+    game->slot = slot;
     save_write(game);
+}
+
+/* 读取 Y/N 确认。EOF 视为放弃。 */
+static bool confirm(const char *prompt)
+{
+    for (;;) {
+        fputs(prompt, stdout);
+        fflush(stdout);
+        char line[128];
+        if (fgets(line, sizeof(line), stdin) == NULL) {
+            return false;
+        }
+        if (strchr(line, '\n') == NULL && !feof(stdin)) {
+            int character;
+            do {
+                character = getchar();
+            } while (character != '\n' && character != EOF);
+        }
+        char *start = line;
+        while (isspace((unsigned char)*start)) {
+            ++start;
+        }
+        if (*start == 'y' || *start == 'Y' || *start == '1' ||
+            strncmp(start, "是", strlen("是")) == 0) {
+            return true;
+        }
+        if (*start == 'n' || *start == 'N' || *start == '0' ||
+            strncmp(start, "否", strlen("否")) == 0) {
+            return false;
+        }
+        puts("请输入 Y 或 N。");
+    }
+}
+
+/* 选择一个存档栏位。allow_empty 为 false 时，空栏位会被拒绝。 */
+static bool choose_slot(bool allow_empty, int *slot)
+{
+    for (;;) {
+        puts("\n[存档栏位]");
+        for (int index = 1; index <= SAVE_SLOTS; ++index) {
+            GameState probe;
+            if (save_read(index, &probe)) {
+                print_option(
+                    "  %d. 第 %d 层 · 最远 %d 层 · 生命 %d/%d/%d\n",
+                    index, probe.floor_number, probe.max_floor,
+                    probe.party.members[0].hp, probe.party.members[1].hp,
+                    probe.party.members[2].hp);
+                loot_destroy(&probe.ledger);
+            } else {
+                print_option("  %d. 空\n", index);
+            }
+        }
+        print_option("  0. 返回\n");
+        putchar('\n');
+        int choice = read_choice("选择栏位 > ", 0, SAVE_SLOTS, -1);
+        if (choice <= 0) {
+            return false;
+        }
+        if (!allow_empty && !save_exists(choice)) {
+            puts("该栏位没有存档。");
+            continue;
+        }
+        *slot = choice;
+        return true;
+    }
 }
 
 static void draw_title(bool has_save, int floor_number, int max_floor)
@@ -590,44 +663,75 @@ int main(int argc, char *argv[])
     }
 
     for (;;) {
-        GameState saved;
-        bool has_save = save_read(&saved);
-        draw_title(has_save, has_save ? saved.floor_number : 0,
-                   has_save ? saved.max_floor : 0);
+        int latest = save_latest_slot();
+        GameState preview;
+        bool has_preview = latest > 0 && save_read(latest, &preview);
+        draw_title(has_preview, has_preview ? preview.floor_number : 0,
+                   has_preview ? preview.max_floor : 0);
         int choice = read_choice("请选择 > ", 0, 4, -1);
         if (choice <= 0) {
-            if (has_save) {
-                loot_destroy(&saved.ledger);
+            if (has_preview) {
+                loot_destroy(&preview.ledger);
             }
             break;
         }
         if (choice == 3) {
             show_party_stats(&party);
-            if (has_save) {
-                loot_destroy(&saved.ledger);
+            if (has_preview) {
+                loot_destroy(&preview.ledger);
             }
             continue;
         }
         if (choice == 4) {
-            show_bestiary(has_save ? &saved.bestiary : NULL);
-            if (has_save) {
-                loot_destroy(&saved.ledger);
+            show_bestiary(has_preview ? &preview.bestiary : NULL);
+            if (has_preview) {
+                loot_destroy(&preview.ledger);
             }
-            continue;
-        }
-        if (choice == 2 && !has_save) {
-            puts("没有可以继续的存档。");
             continue;
         }
 
         GameState game;
         if (choice == 2) {
-            game = saved;
-        } else {
-            if (has_save) {
-                loot_destroy(&saved.ledger);
+            if (!save_any_exists()) {
+                puts("没有可以继续的存档。");
+                if (has_preview) {
+                    loot_destroy(&preview.ledger);
+                }
+                continue;
             }
-            new_game(&game);
+            int slot;
+            if (!choose_slot(false, &slot) || !save_read(slot, &game)) {
+                if (has_preview) {
+                    loot_destroy(&preview.ledger);
+                }
+                continue;
+            }
+        } else {
+            if (save_any_exists() &&
+                !confirm("要开始一段新的旅程吗。（Y/N） ")) {
+                if (has_preview) {
+                    loot_destroy(&preview.ledger);
+                }
+                continue;
+            }
+            int slot;
+            if (!choose_slot(true, &slot)) {
+                if (has_preview) {
+                    loot_destroy(&preview.ledger);
+                }
+                continue;
+            }
+            if (save_exists(slot) &&
+                !confirm("该栏位已有存档，要覆盖吗。（Y/N） ")) {
+                if (has_preview) {
+                    loot_destroy(&preview.ledger);
+                }
+                continue;
+            }
+            new_game(&game, slot);
+        }
+        if (has_preview) {
+            loot_destroy(&preview.ledger);
         }
         GameResult result = explore(&game, &seed);
         if (result == GAME_VICTORY || result == GAME_DEFEAT) {

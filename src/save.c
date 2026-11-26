@@ -3,12 +3,22 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
 
-static const char save_path[] = "dnd_save.txt";
-
-bool save_exists(void)
+static void slot_path(int slot, char *buffer, size_t size)
 {
-    FILE *file = fopen(save_path, "r");
+    snprintf(buffer, size, "dnd_save%d.txt", slot);
+}
+
+bool save_exists(int slot)
+{
+    if (slot < 1 || slot > SAVE_SLOTS) {
+        return false;
+    }
+    char path[64];
+    slot_path(slot, path, sizeof(path));
+    FILE *file = fopen(path, "r");
     if (file == NULL) {
         return false;
     }
@@ -16,13 +26,28 @@ bool save_exists(void)
     return true;
 }
 
+bool save_any_exists(void)
+{
+    for (int slot = 1; slot <= SAVE_SLOTS; ++slot) {
+        if (save_exists(slot)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool save_write(const GameState *game)
 {
-    FILE *file = fopen(save_path, "w");
+    if (game->slot < 1 || game->slot > SAVE_SLOTS) {
+        return false;
+    }
+    char path[64];
+    slot_path(game->slot, path, sizeof(path));
+    FILE *file = fopen(path, "w");
     if (file == NULL) {
         return false;
     }
-    fprintf(file, "DNDSAVE 1\n");
+    fprintf(file, "DNDSAVE 2\n");
     fprintf(file, "progress %zu %d %d\n",
             game->room_id, game->floor_number, game->max_floor);
     for (size_t index = 0; index < PARTY_SIZE; ++index) {
@@ -44,9 +69,14 @@ bool save_write(const GameState *game)
     return fclose(file) == 0;
 }
 
-bool save_read(GameState *game)
+bool save_read(int slot, GameState *game)
 {
-    FILE *file = fopen(save_path, "r");
+    if (slot < 1 || slot > SAVE_SLOTS) {
+        return false;
+    }
+    char path[64];
+    slot_path(slot, path, sizeof(path));
+    FILE *file = fopen(path, "r");
     if (file == NULL) {
         return false;
     }
@@ -57,6 +87,7 @@ bool save_read(GameState *game)
         fclose(file);
         return false;
     }
+    game->slot = slot;
 
     char line[256];
     if (fgets(line, sizeof line, file) == NULL || strncmp(line, "DNDSAVE", 7) != 0) {
@@ -100,7 +131,28 @@ bool save_read(GameState *game)
     return true;
 }
 
-void save_clear(void)
+void save_clear(int slot)
 {
-    remove(save_path);
+    if (slot < 1 || slot > SAVE_SLOTS) {
+        return;
+    }
+    char path[64];
+    slot_path(slot, path, sizeof(path));
+    remove(path);
+}
+
+int save_latest_slot(void)
+{
+    int latest = 0;
+    time_t best = 0;
+    for (int slot = 1; slot <= SAVE_SLOTS; ++slot) {
+        char path[64];
+        slot_path(slot, path, sizeof(path));
+        struct stat info;
+        if (stat(path, &info) == 0 && (latest == 0 || info.st_mtime >= best)) {
+            best = info.st_mtime;
+            latest = slot;
+        }
+    }
+    return latest;
 }

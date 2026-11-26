@@ -6,9 +6,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "build" / "_tests"
-SAVE = WORK / "dnd_save.txt"
 
-# 一次完整通关的探索与战斗输入（不含开头的「开始」）。
+# 一次完整通关的探索与战斗输入（不含开头的「开始」和栏位选择）。
 # 路线：入口 → 守卫室 → 储藏室（开宝箱）→ 守卫室 → 楼梯间 →
 # 第 2 层楼梯间 → 前厅 → 首领室。
 ROUTE = (
@@ -29,9 +28,15 @@ class GameTests(unittest.TestCase):
     def setUp(self):
         WORK.mkdir(parents=True, exist_ok=True)
 
+    def clear_saves(self):
+        for slot in range(1, 9):
+            path = WORK / f"dnd_save{slot}.txt"
+            if path.exists():
+                path.unlink()
+
     def run_game(self, choices, seed=0, keep_save=False):
-        if not keep_save and SAVE.exists():
-            SAVE.unlink()
+        if not keep_save:
+            self.clear_saves()
         result = subprocess.run(
             [str(self.binary), "--seed", str(seed)],
             input="".join(f"{choice}\n" for choice in choices),
@@ -53,7 +58,7 @@ class GameTests(unittest.TestCase):
         }
 
     def test_shared_victory_and_weakness_combat(self):
-        output = self.run_game(["1"] + ROUTE)
+        output = self.run_game(["1", "1"] + ROUTE)
         self.assertIn("[结果] 通关", output)
         self.assertEqual(output.count("[地点] 第 1 层 · 守卫室"), 2)
         self.assertEqual(output.count("[地点] 第 1 层 · 储藏室"), 2)
@@ -79,7 +84,7 @@ class GameTests(unittest.TestCase):
         self.assertIn("[总价值] 171", output)
         self.assertNotIn("[个人收益]", output)
 
-    def test_title_screen_layout(self):
+    def test_title_screen_and_slot_list(self):
         output = self.run_game(["0"])
         self.assertIn("DND 地下城探险", output)
         self.assertIn("1. 开始", output)
@@ -88,6 +93,12 @@ class GameTests(unittest.TestCase):
         self.assertIn("4. 怪物图鉴", output)
         self.assertIn("当前层数：0   最远层数：0", output)
         self.assertIn("没有可以继续的存档。", self.run_game(["2", "0"]))
+
+        # 开始游戏必须先选栏位，8 个槽位都列出来。
+        slots = self.run_game(["1", "1", "2", "4", "0"])
+        self.assertIn("[存档栏位]", slots)
+        self.assertEqual(slots.count("空"), 8)
+        self.assertIn("选择栏位 > ", slots)
 
     def test_party_stats_and_bestiary(self):
         stats = self.run_game(["3", "4", "0"])
@@ -98,24 +109,34 @@ class GameTests(unittest.TestCase):
         self.assertIn("[怪物图鉴] 还没有遇到过任何怪物。", stats)
 
         # 打完守卫室后，从「设置」进入图鉴，只记录这一场遇到过的两种怪物。
-        bestiary = self.run_game(["1"] + ROUTE[:13] + ["4", "2", "3", "0"])
+        bestiary = self.run_game(["1", "1"] + ROUTE[:13] + ["4", "2", "4", "0"])
         self.assertIn("[怪物图鉴] 已记录 2 种", bestiary)
         self.assertIn("哥布林守卫｜普通攻击 打击", bestiary)
         self.assertIn("洞穴蝠｜普通攻击 斩击", bestiary)
         self.assertNotIn("地牢领主", bestiary)
 
     def test_quit_then_continue_restores_progress(self):
-        first = self.run_game(["1", "2", "3", "0"])
+        first = self.run_game(["1", "1", "2", "4", "0"])
         self.assertIn("[结果] 已退出探险", first)
-        self.assertTrue(SAVE.exists())
+        self.assertTrue((WORK / "dnd_save1.txt").exists())
 
-        resumed = self.run_game(["2", "2", "3", "0"], keep_save=True)
+        resumed = self.run_game(["2", "1", "2", "4", "0"], keep_save=True)
         self.assertIn("当前层数：1   最远层数：1", resumed)
         self.assertIn("[地点] 第 1 层 · 入口", resumed)
         self.assertIn("小队生命  战士 28  游侠 23  法师 20", resumed)
 
+    def test_manual_save_and_overwrite_prompt(self):
+        saved = self.run_game(["1", "1", "2", "3", "0", "2", "4", "0"])
+        self.assertIn("已保存到存档栏位 1。", saved)
+        self.assertTrue((WORK / "dnd_save1.txt").exists())
+
+        overwritten = self.run_game(["1", "y", "1", "y", "2", "4", "0"], keep_save=True)
+        self.assertIn("要开始一段新的旅程吗。", overwritten)
+        self.assertIn("该栏位已有存档，要覆盖吗。", overwritten)
+        self.assertIn("[存档栏位]", overwritten)
+
     def test_action_menu_and_invalid_input_retries(self):
-        output = self.run_game(["1", "1", "2", "1", "99", "x" * 300, "2"])
+        output = self.run_game(["1", "1", "1", "2", "1", "99", "x" * 300, "2"])
         self.assertIn("[开战] 守卫哨岗", output)
         self.assertIn("暂时没有可用的技能。", output)
         self.assertIn("请输入有效编号。", output)
@@ -128,7 +149,7 @@ class GameTests(unittest.TestCase):
         self.assertIn("[结果] 已退出探险", output)
 
     def test_mage_skills_cover_all_elements(self):
-        output = self.run_game(["1", "1", "1", "1", "2", "5", "1"])
+        output = self.run_game(["1", "1", "1", "1", "1", "2", "5", "1"])
         self.assertIn("[法术]", output)
         for name in ("斩击", "打击", "法术", "死亡", "火焰", "冰霜", "雷击", "疾风"):
             self.assertIn(f"{name}（SP 1）", output)
@@ -136,7 +157,7 @@ class GameTests(unittest.TestCase):
         self.assertIn("轮到法师行动。", output)
 
     def test_extra_turn_can_pass_to_teammate(self):
-        output = self.run_game(["1", "1", "1", "2", "3", "1", "1", "1"])
+        output = self.run_game(["1", "1", "1", "1", "2", "3", "1", "1", "1"])
         self.assertIn("游侠获得追加行动！", output)
         self.assertIn("3. 交换队友", output)
         self.assertIn("可交换的队友", output)
@@ -144,7 +165,7 @@ class GameTests(unittest.TestCase):
         self.assertRegex(output, r"战士对哥布林守卫造成了10点伤害（打击·弱点）")
 
     def test_eof_during_battle_exits(self):
-        output = self.run_game(["1", "1"])
+        output = self.run_game(["1", "1", "1"])
         self.assertIn("[开战] 守卫哨岗", output)
         self.assertIn("[结果] 已退出探险", output)
         self.assertNotIn("[战利品结算]", output)
