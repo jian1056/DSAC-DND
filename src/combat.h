@@ -48,5 +48,7 @@ Character *combat_actor(Combat *combat, size_t actor_id);
 CombatResult combat_result(const Combat *combat);
 size_t combat_monster_target(const Combat *combat);
 AttackResult combat_attack(Combat *combat, size_t target_id);
+AttackResult combat_cast(Combat *combat, const Skill *skill, size_t target_id);
+void combat_pass_extra(Combat *combat, size_t actor_id);
 
 #endif

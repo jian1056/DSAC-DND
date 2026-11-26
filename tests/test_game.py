@@ -15,9 +15,11 @@ ROUTE = (
     "1 1 1 1 1 1 1 1 1 1 2 1 2 2 2 1 3"
     " 2 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
     " 1 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2"
-    " 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
-    " 1 1 1 1 1 1 1 1 1 2 1 2 1 2 1 2 1"
-    " 2"
+    " 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1"
+    " 2 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
+    " 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
+    " 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
+    " 1 1 1 1 2 1 2 1 2 1 2 1 2"
 ).split()
 
 
@@ -124,6 +126,22 @@ class GameTests(unittest.TestCase):
         )
         self.assertIn("游侠获得追加行动！", output)
         self.assertIn("[结果] 已退出探险", output)
+
+    def test_mage_skills_cover_all_elements(self):
+        output = self.run_game(["1", "1", "1", "1", "2", "5", "1"])
+        self.assertIn("[法术]", output)
+        for name in ("斩击", "打击", "法术", "死亡", "火焰", "冰霜", "雷击", "疾风"):
+            self.assertIn(f"{name}（SP 1）", output)
+        self.assertRegex(output, r"法师对哥布林守卫造成了1点伤害（火焰")
+        self.assertIn("轮到法师行动。", output)
+
+    def test_extra_turn_can_pass_to_teammate(self):
+        output = self.run_game(["1", "1", "1", "2", "3", "1", "1", "1"])
+        self.assertIn("游侠获得追加行动！", output)
+        self.assertIn("3. 交换队友", output)
+        self.assertIn("可交换的队友", output)
+        self.assertIn("轮到战士行动。", output)
+        self.assertRegex(output, r"战士对哥布林守卫造成了10点伤害（打击·弱点）")
 
     def test_eof_during_battle_exits(self):
         output = self.run_game(["1", "1"])

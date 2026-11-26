@@ -348,6 +348,70 @@ static bool is_magic_type(DamageType type)
            type == DAMAGE_THUNDER || type == DAMAGE_WIND;
 }
 
+/* 应用耐性表与暴击，返回目标最终失去的生命。 */
+static int apply_resist(Combat *combat, Character *actor, Character *target,
+                        DamageType type, int raw, AttackResult *result)
+{
+    if (type == DAMAGE_DEATH) {
+        return raw;
+    }
+    int damage = raw;
+    switch (target->resist[type]) {
+    case RESIST_WEAK:
+        result->weak = true;
+        damage = raw * 3 / 2;
+        break;
+    case RESIST_STRONG:
+        damage = raw / 2;
+        break;
+    case RESIST_NULL:
+        damage = 0;
+        break;
+    case RESIST_ABSORB:
+        result->healed = raw;
+        damage = 0;
+        break;
+    default:
+        break;
+    }
+    if (damage > 0) {
+        result->critical = percent_roll(combat->random_state) <= actor->luck;
+        if (result->critical) {
+            damage = damage * 3 / 2;
+        }
+    }
+    return damage;
+}
+
+/* 结算伤害、处理 1 More，并决定是否推进回合。 */
+static void finish_action(Combat *combat, size_t actor_id, Character *actor,
+                          Character *target, AttackResult *result, bool is_extra)
+{
+    apply_damage(target, result->damage);
+    if (result->healed > 0) {
+        target->hp += result->healed;
+    }
+    apply_damage(actor, result->recoil);
+    apply_damage(actor, result->reflected);
+
+    if (!is_extra && result->damage > 0 && (result->weak || result->critical)) {
+        combat->extra_actor = actor_id;
+        result->extra = true;
+    }
+    if (!result->extra || actor->hp == 0) {
+        advance_turn(combat);
+    }
+}
+
+static bool take_extra(Combat *combat, size_t actor_id)
+{
+    bool is_extra = combat->extra_actor == actor_id;
+    if (is_extra) {
+        combat->extra_actor = SIZE_MAX;
+    }
+    return is_extra;
+}
+
 AttackResult combat_attack(Combat *combat, size_t target_id)
 {
     size_t actor_id = combat->turn_order[combat->turn_index];
@@ -355,10 +419,7 @@ AttackResult combat_attack(Combat *combat, size_t target_id)
     Character *target = combat_actor(combat, target_id);
     AttackResult result = {.type = actor->damage_type};
     int power = actor->strength;
-    bool is_extra = combat->extra_actor == actor_id;
-    if (is_extra) {
-        combat->extra_actor = SIZE_MAX;
-    }
+    bool is_extra = take_extra(combat, actor_id);
 
     if (actor->job == JOB_MAGE) {
         result.type = roll_mage_attack(combat, actor_id, &power);
@@ -376,49 +437,37 @@ AttackResult combat_attack(Combat *combat, size_t target_id)
         raw = physical_damage(power, target->defense, &result.recoil);
     }
 
-    int damage = raw;
-    if (result.type != DAMAGE_DEATH) {
-        switch (target->resist[result.type]) {
-        case RESIST_WEAK:
-            result.weak = true;
-            damage = raw * 3 / 2;
-            break;
-        case RESIST_STRONG:
-            damage = raw / 2;
-            break;
-        case RESIST_NULL:
-            damage = 0;
-            break;
-        case RESIST_ABSORB:
-            result.healed = raw;
-            damage = 0;
-            break;
-        default:
-            break;
-        }
-    }
-
-    if (result.type != DAMAGE_DEATH && damage > 0) {
-        result.critical = percent_roll(combat->random_state) <= actor->luck;
-        if (result.critical) {
-            damage = damage * 3 / 2;
-        }
-    }
-
-    result.damage = damage;
-    apply_damage(target, damage);
-    if (result.healed > 0) {
-        target->hp += result.healed;
-    }
-    apply_damage(actor, result.recoil);
-    apply_damage(actor, result.reflected);
-
-    if (!is_extra && damage > 0 && (result.weak || result.critical)) {
-        combat->extra_actor = actor_id;
-        result.extra = true;
-    }
-    if (!result.extra || actor->hp == 0) {
-        advance_turn(combat);
-    }
+    result.damage = apply_resist(combat, actor, target, result.type, raw, &result);
+    finish_action(combat, actor_id, actor, target, &result, is_extra);
     return result;
+}
+
+/*
+ * 释放技能。测试用技能固定 1 点伤害，只走耐性表，不再减防御/魔抗，
+ * 方便验证弱点与 1 More。
+ */
+AttackResult combat_cast(Combat *combat, const Skill *skill, size_t target_id)
+{
+    size_t actor_id = combat->turn_order[combat->turn_index];
+    Character *actor = combat_actor(combat, actor_id);
+    Character *target = combat_actor(combat, target_id);
+    AttackResult result = {.type = skill->damage_type};
+    bool is_extra = take_extra(combat, actor_id);
+
+    result.damage = apply_resist(combat, actor, target, skill->damage_type,
+                                 skill->power, &result);
+    finish_action(combat, actor_id, actor, target, &result, is_extra);
+    return result;
+}
+
+/* 交换队友：把追加行动交给指定队员，由他立刻行动。 */
+void combat_pass_extra(Combat *combat, size_t actor_id)
+{
+    for (size_t index = 0; index < combat->turn_count; ++index) {
+        if (combat->turn_order[index] == actor_id) {
+            combat->turn_index = index;
+            break;
+        }
+    }
+    combat->extra_actor = SIZE_MAX;
 }

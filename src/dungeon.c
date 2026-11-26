@@ -38,14 +38,13 @@ static const Character hall_monsters[] = {
         }
     },
     {
-        /* 石像鬼原本三系物理全耐，元素技能还没实装，暂留打击弱点。 */
         .name = "石像鬼", .job = JOB_MONSTER, .damage_type = DAMAGE_BLUNT,
         .hp = 28, .sp = 0, .defense = 4, .magic_resist = 3,
         .strength = 4, .speed = 5, .magic = 0, .luck = 10,
         .reputation = 0, .skills = NULL, .skill_count = 0,
         .resist = {
             [DAMAGE_SLASH] = RESIST_STRONG,
-            [DAMAGE_BLUNT] = RESIST_WEAK,
+            [DAMAGE_BLUNT] = RESIST_STRONG,
             [DAMAGE_THUNDER] = RESIST_WEAK,
             [DAMAGE_WIND] = RESIST_NULL
         }
@@ -53,14 +52,13 @@ static const Character hall_monsters[] = {
 };
 static const Character boss_monsters[] = {
     {
-        /* 首领同理：冰霜弱点要等法师技能，现阶段先弱打击。 */
         .name = "地牢领主", .job = JOB_MONSTER, .damage_type = DAMAGE_BLUNT,
         .hp = 60, .sp = 0, .defense = 4, .magic_resist = 5,
         .strength = 7, .speed = 7, .magic = 0, .luck = 20,
         .reputation = 0, .skills = NULL, .skill_count = 0,
         .resist = {
             [DAMAGE_SLASH] = RESIST_STRONG,
-            [DAMAGE_BLUNT] = RESIST_WEAK,
+            [DAMAGE_BLUNT] = RESIST_STRONG,
             [DAMAGE_SPELL] = RESIST_STRONG,
             [DAMAGE_FIRE] = RESIST_NULL,
             [DAMAGE_ICE] = RESIST_WEAK
