@@ -436,7 +436,7 @@ static bool run_settings(GameState *game)
     }
 }
 
-static GameResult explore(GameState *game, uint32_t *random_state)
+static GameResult explore(GameState *game)
 {
     for (;;) {
         const DungeonRoom *room = dungeon_room(game->room_id);
@@ -451,10 +451,10 @@ static GameResult explore(GameState *game, uint32_t *random_state)
         for (size_t index = 0; index < room->area_count; ++index) {
             const DungeonArea *area = &room->areas[index];
             if (area->kind == AREA_ENCOUNTER && !state->cleared) {
-                CombatResult result = run_battle(&game->party, area, random_state,
+                CombatResult result = run_battle(&game->party, area, &game->random_state,
                                                  &game->bestiary);
                 if (result == COMBAT_ACTIVE) {
-                    save_write(game);
+                    /* 战斗中退出不存档，下次从战前的检查点重新开战。 */
                     return GAME_QUIT;
                 }
                 if (result == COMBAT_DEFEAT) {
@@ -526,7 +526,7 @@ static void show_summary(LootLedger *ledger, GameResult result)
     printf("[总价值] %d\n", ledger->total);
 }
 
-static void new_game(GameState *game, int slot)
+static void new_game(GameState *game, int slot, uint32_t seed)
 {
     memset(game, 0, sizeof(*game));
     party_init(&game->party);
@@ -535,6 +535,7 @@ static void new_game(GameState *game, int slot)
     game->floor_number = 1;
     game->max_floor = 1;
     game->slot = slot;
+    game->random_state = seed;
     save_write(game);
 }
 
@@ -728,12 +729,13 @@ int main(int argc, char *argv[])
                 }
                 continue;
             }
-            new_game(&game, slot);
+            new_game(&game, slot, seed);
         }
         if (has_preview) {
             loot_destroy(&preview.ledger);
         }
-        GameResult result = explore(&game, &seed);
+        GameResult result = explore(&game);
+        seed = game.random_state;
         if (result == GAME_VICTORY || result == GAME_DEFEAT) {
             show_summary(&game.ledger, result);
         } else if (result == GAME_QUIT) {

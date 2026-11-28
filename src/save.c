@@ -36,20 +36,44 @@ bool save_any_exists(void)
     return false;
 }
 
+/* 先写临时文件再替换，避免写到一半时崩溃留下坏档。 */
+static bool commit_save(const char *path, const char *temp, FILE *file)
+{
+    if (fflush(file) != 0) {
+        fclose(file);
+        remove(temp);
+        return false;
+    }
+    if (fclose(file) != 0) {
+        remove(temp);
+        return false;
+    }
+    remove(path);
+    if (rename(temp, path) != 0) {
+        remove(temp);
+        return false;
+    }
+    return true;
+}
+
 bool save_write(const GameState *game)
 {
     if (game->slot < 1 || game->slot > SAVE_SLOTS) {
         return false;
     }
     char path[64];
+    char temp[80];
     slot_path(game->slot, path, sizeof(path));
-    FILE *file = fopen(path, "w");
+    snprintf(temp, sizeof(temp), "%s.tmp", path);
+
+    FILE *file = fopen(temp, "w");
     if (file == NULL) {
         return false;
     }
-    fprintf(file, "DNDSAVE 2\n");
+    fprintf(file, "DNDSAVE 3\n");
     fprintf(file, "progress %zu %d %d\n",
             game->room_id, game->floor_number, game->max_floor);
+    fprintf(file, "random %u\n", (unsigned)game->random_state);
     for (size_t index = 0; index < PARTY_SIZE; ++index) {
         fprintf(file, "member %zu %d %d\n", index,
                 game->party.members[index].hp, game->party.members[index].sp);
@@ -66,7 +90,7 @@ bool save_write(const GameState *game)
     for (size_t index = 0; index < game->bestiary.count; ++index) {
         fprintf(file, "monster %s\n", game->bestiary.entries[index]->name);
     }
-    return fclose(file) == 0;
+    return commit_save(path, temp, file);
 }
 
 bool save_read(int slot, GameState *game)
@@ -100,11 +124,14 @@ bool save_read(int slot, GameState *game)
         size_t index;
         int first;
         int second;
+        unsigned random_value;
         char name[128];
         if (sscanf(line, "progress %zu %d %d", &index, &first, &second) == 3) {
             game->room_id = index;
             game->floor_number = first;
             game->max_floor = second;
+        } else if (sscanf(line, "random %u", &random_value) == 1) {
+            game->random_state = (uint32_t)random_value;
         } else if (sscanf(line, "member %zu %d %d", &index, &first, &second) == 3) {
             if (index < PARTY_SIZE) {
                 game->party.members[index].hp = first;

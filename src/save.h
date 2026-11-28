@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "dungeon.h"
 
@@ -26,7 +27,8 @@ typedef struct {
     size_t room_id;
     int floor_number;
     int max_floor;
-    int slot; /* 1..SAVE_SLOTS，当前使用的存档栏位 */
+    int slot;             /* 1..SAVE_SLOTS，当前使用的存档栏位 */
+    uint32_t random_state; /* 战斗随机数状态，续档时接着用 */
     LootLedger ledger;
     Bestiary bestiary;
 } GameState;

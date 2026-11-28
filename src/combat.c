@@ -418,7 +418,7 @@ AttackResult combat_attack(Combat *combat, size_t target_id)
     Character *actor = combat_actor(combat, actor_id);
     Character *target = combat_actor(combat, target_id);
     AttackResult result = {.type = actor->damage_type};
-    int power = actor->strength;
+    int power = is_magic_type(result.type) ? actor->magic : actor->strength;
     bool is_extra = take_extra(combat, actor_id);
 
     if (actor->job == JOB_MAGE) {

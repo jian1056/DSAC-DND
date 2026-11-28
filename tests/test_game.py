@@ -148,6 +148,15 @@ class GameTests(unittest.TestCase):
         self.assertIn("游侠获得追加行动！", output)
         self.assertIn("[结果] 已退出探险", output)
 
+    def test_battle_checkpoint_restores_pre_battle_state(self):
+        # 进战斗、打一下、直接退出；检查点应该停在战前。
+        self.run_game(["1", "1", "1", "1", "1"])
+
+        resumed = self.run_game(["2", "1", "1", "1", "1"], keep_save=True)
+        self.assertIn("[开战] 守卫哨岗", resumed)
+        self.assertIn("哥布林守卫（生命 26）", resumed)
+        self.assertIn("游侠对哥布林守卫造成了6点伤害（斩击）", resumed)
+
     def test_mage_skills_cover_all_elements(self):
         output = self.run_game(["1", "1", "1", "1", "1", "2", "5", "1"])
         self.assertIn("[法术]", output)
