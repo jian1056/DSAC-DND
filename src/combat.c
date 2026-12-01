@@ -442,24 +442,6 @@ AttackResult combat_attack(Combat *combat, size_t target_id)
     return result;
 }
 
-/*
- * 释放技能。测试用技能固定 1 点伤害，只走耐性表，不再减防御/魔抗，
- * 方便验证弱点与 1 More。
- */
-AttackResult combat_cast(Combat *combat, const Skill *skill, size_t target_id)
-{
-    size_t actor_id = combat->turn_order[combat->turn_index];
-    Character *actor = combat_actor(combat, actor_id);
-    Character *target = combat_actor(combat, target_id);
-    AttackResult result = {.type = skill->damage_type};
-    bool is_extra = take_extra(combat, actor_id);
-
-    result.damage = apply_resist(combat, actor, target, skill->damage_type,
-                                 skill->power, &result);
-    finish_action(combat, actor_id, actor, target, &result, is_extra);
-    return result;
-}
-
 /* 交换队友：把追加行动交给指定队员，由他立刻行动。 */
 void combat_pass_extra(Combat *combat, size_t actor_id)
 {

@@ -4,9 +4,20 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#include "skill.h"
-
 enum { PARTY_SIZE = 3 };
+
+/* 攻击的伤害属性。死亡类型无视防御、魔抗与一切耐性。 */
+typedef enum {
+    DAMAGE_SLASH,
+    DAMAGE_BLUNT,
+    DAMAGE_SPELL,
+    DAMAGE_DEATH,
+    DAMAGE_FIRE,
+    DAMAGE_ICE,
+    DAMAGE_THUNDER,
+    DAMAGE_WIND,
+    DAMAGE_TYPE_COUNT
+} DamageType;
 
 /* 职业决定普通攻击的结算方式：法师的平砍有独立的伤害与保底规则。 */
 typedef enum {
@@ -26,7 +37,7 @@ typedef enum {
 } Resist;
 
 /*
- * 角色数值。除 name/job/damage_type/skills/resist 外，所有数值都必须落在 0-99，
+ * 角色数值。除 name/job/damage_type/resist 外，所有数值都必须落在 0-99，
  * 由 character_stats_valid() 在初始化时校验。
  */
 typedef struct {
@@ -43,8 +54,6 @@ typedef struct {
     int luck;          /* 幸运：暴击率与同速判定 */
     int reputation;    /* 声望：暂未参与计算 */
     unsigned char resist[DAMAGE_TYPE_COUNT];
-    const Skill *skills;
-    size_t skill_count;
 } Character;
 
 typedef struct {

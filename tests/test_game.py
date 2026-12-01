@@ -11,14 +11,10 @@ WORK = ROOT / "build" / "_tests"
 # 路线：入口 → 守卫室 → 储藏室（开宝箱）→ 守卫室 → 楼梯间 →
 # 第 2 层楼梯间 → 前厅 → 首领室。
 ROUTE = (
-    "1 1 1 1 1 1 1 1 1 1 2 1 2 2 2 1 3"
-    " 2 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
-    " 1 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2"
-    " 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1 2 1"
-    " 2 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
-    " 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
-    " 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
-    " 1 1 1 1 2 1 2 1 2 1 2 1 2"
+    "1 1 1 1 1 1 1 1 2 1 2 2 2 1 3 2 2"
+    " 1 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 1"
+    " 2 2 2 1 2 2 2 2 1 2 2 2 2 2 2 1 1"
+    " 1 1 1 1 1 1 1 2 2 2 2 1 2"
 ).split()
 
 
@@ -109,7 +105,7 @@ class GameTests(unittest.TestCase):
         self.assertIn("[怪物图鉴] 还没有遇到过任何怪物。", stats)
 
         # 打完守卫室后，从「设置」进入图鉴，只记录这一场遇到过的两种怪物。
-        bestiary = self.run_game(["1", "1"] + ROUTE[:13] + ["4", "2", "4", "0"])
+        bestiary = self.run_game(["1", "1"] + ROUTE[:11] + ["4", "2", "4", "0"])
         self.assertIn("[怪物图鉴] 已记录 2 种", bestiary)
         self.assertIn("哥布林守卫｜普通攻击 打击", bestiary)
         self.assertIn("洞穴蝠｜普通攻击 斩击", bestiary)
@@ -135,10 +131,9 @@ class GameTests(unittest.TestCase):
         self.assertIn("该栏位已有存档，要覆盖吗。", overwritten)
         self.assertIn("[存档栏位]", overwritten)
 
-    def test_action_menu_and_invalid_input_retries(self):
-        output = self.run_game(["1", "1", "1", "2", "1", "99", "x" * 300, "2"])
+    def test_invalid_input_retries(self):
+        output = self.run_game(["1", "1", "1", "99", "x" * 300, "2"])
         self.assertIn("[开战] 守卫哨岗", output)
-        self.assertIn("暂时没有可用的技能。", output)
         self.assertIn("请输入有效编号。", output)
         self.assertIn("输入过长，请重新输入编号。", output)
         self.assertIn(
@@ -150,25 +145,18 @@ class GameTests(unittest.TestCase):
 
     def test_battle_checkpoint_restores_pre_battle_state(self):
         # 进战斗、打一下、直接退出；检查点应该停在战前。
-        self.run_game(["1", "1", "1", "1", "1"])
+        self.run_game(["1", "1", "1", "1"])
 
-        resumed = self.run_game(["2", "1", "1", "1", "1"], keep_save=True)
+        resumed = self.run_game(["2", "1", "1"], keep_save=True)
         self.assertIn("[开战] 守卫哨岗", resumed)
         self.assertIn("哥布林守卫（生命 26）", resumed)
         self.assertIn("游侠对哥布林守卫造成了6点伤害（斩击）", resumed)
 
-    def test_mage_skills_cover_all_elements(self):
-        output = self.run_game(["1", "1", "1", "1", "1", "2", "5", "1"])
-        self.assertIn("[法术]", output)
-        for name in ("斩击", "打击", "法术", "死亡", "火焰", "冰霜", "雷击", "疾风"):
-            self.assertIn(f"{name}（SP 1）", output)
-        self.assertRegex(output, r"法师对哥布林守卫造成了1点伤害（火焰")
-        self.assertIn("轮到法师行动。", output)
-
     def test_extra_turn_can_pass_to_teammate(self):
-        output = self.run_game(["1", "1", "1", "1", "2", "3", "1", "1", "1"])
+        output = self.run_game(["1", "1", "1", "2", "2", "1", "1"])
         self.assertIn("游侠获得追加行动！", output)
-        self.assertIn("3. 交换队友", output)
+        self.assertIn("1. 普通攻击", output)
+        self.assertIn("2. 交换队友", output)
         self.assertIn("可交换的队友", output)
         self.assertIn("轮到战士行动。", output)
         self.assertRegex(output, r"战士对哥布林守卫造成了10点伤害（打击·弱点）")

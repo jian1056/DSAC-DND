@@ -267,26 +267,6 @@ static void report_attack(const Character *actor, const Character *target,
     putchar('\n');
 }
 
-static const Skill *choose_skill(const Character *actor)
-{
-    if (actor->skill_count == 0) {
-        puts("暂时没有可用的技能。");
-        return NULL;
-    }
-    puts("\n[法术]");
-    for (size_t index = 0; index < actor->skill_count; ++index) {
-        const Skill *skill = &actor->skills[index];
-        print_option("  %zu. %s（SP %d）\n", index + 1, skill->name, skill->sp_cost);
-    }
-    print_option("  0. 返回\n");
-    putchar('\n');
-    int choice = read_choice("选择技能 > ", 0, (int)actor->skill_count, -1);
-    if (choice <= 0) {
-        return NULL;
-    }
-    return &actor->skills[choice - 1];
-}
-
 /* 追加行动时把回合交给队友。返回 false 表示没有可交换的队友。 */
 static bool choose_teammate(const Combat *combat, size_t actor_id, size_t *target_id)
 {
@@ -345,61 +325,31 @@ static CombatResult run_battle(Party *party, const DungeonArea *area, uint32_t *
         }
 
         printf("轮到%s行动。\n", actor->name);
-        bool swapped = false;
-        for (;;) {
-            bool extra = combat.extra_actor == actor_id;
+        if (combat.extra_actor == actor_id) {
             putchar('\n');
             print_option("  1. 普通攻击\n");
-            print_option("  2. 法术\n");
-            if (extra) {
-                print_option("  3. 交换队友\n");
-            }
+            print_option("  2. 交换队友\n");
             putchar('\n');
-            int action = read_choice("行动方式 > ", 1, extra ? 3 : 2, -1);
+            int action = read_choice("行动方式 > ", 1, 2, -1);
             if (action < 0) {
                 return COMBAT_ACTIVE;
             }
-            if (action == 3) {
+            if (action == 2) {
                 size_t mate;
                 if (choose_teammate(&combat, actor_id, &mate)) {
                     combat_pass_extra(&combat, mate);
-                    swapped = true;
-                }
-                break;
-            }
-            if (action == 2) {
-                const Skill *skill = choose_skill(actor);
-                if (skill == NULL) {
                     continue;
                 }
-                if (actor->sp < skill->sp_cost) {
-                    puts("SP 不足。");
-                    continue;
-                }
-                int choice = choose_attack_target(&combat);
-                if (choice < 0) {
-                    return COMBAT_ACTIVE;
-                }
-                size_t target_id = PARTY_SIZE + (size_t)(choice - 1);
-                Character *target = combat_actor(&combat, target_id);
-                actor->sp -= skill->sp_cost;
-                AttackResult attack = combat_cast(&combat, skill, target_id);
-                report_attack(actor, target, &attack);
-                break;
             }
-            int choice = choose_attack_target(&combat);
-            if (choice < 0) {
-                return COMBAT_ACTIVE;
-            }
-            size_t target_id = PARTY_SIZE + (size_t)(choice - 1);
-            Character *target = combat_actor(&combat, target_id);
-            AttackResult attack = combat_attack(&combat, target_id);
-            report_attack(actor, target, &attack);
-            break;
         }
-        if (swapped) {
-            continue;
+        int choice = choose_attack_target(&combat);
+        if (choice < 0) {
+            return COMBAT_ACTIVE;
         }
+        size_t target_id = PARTY_SIZE + (size_t)(choice - 1);
+        Character *target = combat_actor(&combat, target_id);
+        AttackResult attack = combat_attack(&combat, target_id);
+        report_attack(actor, target, &attack);
     }
     return result;
 }

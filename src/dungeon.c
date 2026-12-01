@@ -9,14 +9,14 @@ static const Character guard_monsters[] = {
         .name = "哥布林守卫", .job = JOB_MONSTER, .damage_type = DAMAGE_BLUNT,
         .hp = 26, .sp = 0, .defense = 2, .magic_resist = 1,
         .strength = 4, .speed = 4, .magic = 0, .luck = 10,
-        .reputation = 0, .skills = NULL, .skill_count = 0,
+        .reputation = 0,
         .resist = {[DAMAGE_BLUNT] = RESIST_WEAK, [DAMAGE_WIND] = RESIST_STRONG}
     },
     {
         .name = "洞穴蝠", .job = JOB_MONSTER, .damage_type = DAMAGE_SLASH,
         .hp = 18, .sp = 0, .defense = 1, .magic_resist = 0,
         .strength = 3, .speed = 9, .magic = 0, .luck = 25,
-        .reputation = 0, .skills = NULL, .skill_count = 0,
+        .reputation = 0,
         .resist = {
             [DAMAGE_SLASH] = RESIST_WEAK,
             [DAMAGE_SPELL] = RESIST_STRONG,
@@ -29,7 +29,7 @@ static const Character hall_monsters[] = {
         .name = "骷髅哨兵", .job = JOB_MONSTER, .damage_type = DAMAGE_SLASH,
         .hp = 32, .sp = 0, .defense = 3, .magic_resist = 2,
         .strength = 5, .speed = 3, .magic = 0, .luck = 5,
-        .reputation = 0, .skills = NULL, .skill_count = 0,
+        .reputation = 0,
         .resist = {
             [DAMAGE_SLASH] = RESIST_STRONG,
             [DAMAGE_BLUNT] = RESIST_WEAK,
@@ -41,7 +41,7 @@ static const Character hall_monsters[] = {
         .name = "石像鬼", .job = JOB_MONSTER, .damage_type = DAMAGE_BLUNT,
         .hp = 28, .sp = 0, .defense = 4, .magic_resist = 3,
         .strength = 4, .speed = 5, .magic = 0, .luck = 10,
-        .reputation = 0, .skills = NULL, .skill_count = 0,
+        .reputation = 0,
         .resist = {
             [DAMAGE_SLASH] = RESIST_STRONG,
             [DAMAGE_BLUNT] = RESIST_STRONG,
@@ -55,13 +55,13 @@ static const Character boss_monsters[] = {
         .name = "地牢领主", .job = JOB_MONSTER, .damage_type = DAMAGE_BLUNT,
         .hp = 38, .sp = 0, .defense = 4, .magic_resist = 5,
         .strength = 13, .speed = 7, .magic = 0, .luck = 20,
-        .reputation = 0, .skills = NULL, .skill_count = 0
+        .reputation = 0
     },
     {
         .name = "影侍", .job = JOB_MONSTER, .damage_type = DAMAGE_SLASH,
         .hp = 32, .sp = 0, .defense = 3, .magic_resist = 4,
         .strength = 6, .speed = 11, .magic = 0, .luck = 35,
-        .reputation = 0, .skills = NULL, .skill_count = 0,
+        .reputation = 0,
         .resist = {
             [DAMAGE_SPELL] = RESIST_STRONG,
             [DAMAGE_FIRE] = RESIST_WEAK,
